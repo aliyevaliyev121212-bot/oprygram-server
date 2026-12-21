@@ -45,8 +45,8 @@ if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active";
   sudo ufw allow 2600/tcp || true
 fi
 
-echo "==> Pulling & starting OpryGram Server..."
-sudo docker compose pull
+echo "==> Starting OpryGram Server (pulls prebuilt image, or builds locally if GHCR unavailable)..."
+sudo docker compose pull || sudo docker compose build
 sudo docker compose up -d
 
 PUBLIC_IP="$(grep '^PUBLIC_HOST=' .env | cut -d= -f2)"
