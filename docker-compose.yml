@@ -19,9 +19,7 @@ services:
       retries: 15
 
   oprygram-server:
-    image: ghcr.io/aliyevaliyev121212-bot/oprygram-server:latest
-    # To build locally instead of pulling the prebuilt image, uncomment:
-    # build: .
+    build: .
     container_name: oprygram-server
     restart: unless-stopped
     depends_on:
