@@ -1,0 +1,57 @@
+name: oprygram-server
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: oprygram-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-oprygram}
+      POSTGRES_USER: ${POSTGRES_USER:-oprygram}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: UTC
+    volumes:
+      - oprygram_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oprygram} -d ${POSTGRES_DB:-oprygram}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  oprygram-server:
+    image: ghcr.io/aliyevaliyev121212-bot/oprygram-server:latest
+    # To build locally instead of pulling the prebuilt image, uncomment:
+    # build: .
+    container_name: oprygram-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TELESRV_POSTGRES_MODE: external
+      TELESRV_POSTGRES_DSN: postgres://${POSTGRES_USER:-oprygram}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-oprygram}?sslmode=disable
+      TELESRV_LISTEN: 0.0.0.0:2398
+      TELESRV_ADVERTISE_IP: ${PUBLIC_HOST:-127.0.0.1}
+      TELESRV_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:2398}
+      TELESRV_DC: "2"
+      TELESRV_WEBSOCKET_ENABLE: "true"
+      TELESRV_WEB_CLIENT_ENABLE: "true"
+      TELESRV_ADMIN_API_ADDR: 127.0.0.1:2599
+      TELESRV_ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:?Set ADMIN_API_TOKEN in .env}
+      TELESRV_ADMIN_UI_ADDR: 0.0.0.0:2600
+      TELESRV_ADMIN_UI_PASSWORD: ${OWNER_PASSWORD:?Set OWNER_PASSWORD in .env}
+      TELESRV_ADMIN_UI_PERMISSIONS: "*"
+      TELESRV_PHONE_CODE_DELIVERY_PROVIDER: ${PHONE_CODE_PROVIDER:-development}
+      TELESRV_DEV_AUTH_CODE: ${DEV_AUTH_CODE:-12345}
+      TELESRV_HIDE_THIRD_PARTY_VERIFICATION: "false"
+    ports:
+      # MTProto (OpryGram.apk) + WebSocket + built-in Web Client
+      - "${MTPROTO_PORT:-2398}:2398"
+      # Owner & Admin Web Panel (recommend restricting via firewall/Caddy in prod!)
+      - "${ADMIN_PORT:-2600}:2600"
+    volumes:
+      - oprygram_data:/data
+
+volumes:
+  oprygram_pgdata:
+  oprygram_data:
