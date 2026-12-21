@@ -1,9 +1,12 @@
 # Multi-stage Dockerfile for OpryGram Server (OwpenGram MTProto + Owner & Admin Web Panel)
-FROM golang:1.25-bookworm AS builder
+# Uses native Go cross-compilation on $BUILDPLATFORM so amd64+arm64 builds finish in ~2 minutes.
+FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS builder
 
 WORKDIR /src
 ARG UPSTREAM_REPO=https://github.com/owpengram/owpengram-server.git
 ARG UPSTREAM_REF=main
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
 
 RUN apt-get update && apt-get install -y --no-install-recommends git python3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -14,9 +17,9 @@ RUN git clone --depth 1 --branch "${UPSTREAM_REF}" "${UPSTREAM_REPO}" /src \
     && python3 /tmp/rebrand_server.py /src
 
 ENV CGO_ENABLED=0
-RUN go build -trimpath -ldflags="-s -w" -o /out/telesrv ./cmd/telesrv \
-    && go build -trimpath -ldflags="-s -w" -o /out/telesrv-admin ./cmd/telesrv-admin \
-    && go build -trimpath -ldflags="-s -w" -o /out/owpengram-ctl ./cmd/owpengram-ctl
+RUN GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" go build -trimpath -ldflags="-s -w" -o /out/telesrv ./cmd/telesrv \
+    && GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" go build -trimpath -ldflags="-s -w" -o /out/telesrv-admin ./cmd/telesrv-admin \
+    && GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" go build -trimpath -ldflags="-s -w" -o /out/owpengram-ctl ./cmd/owpengram-ctl
 
 FROM debian:bookworm-slim AS runtime
 
