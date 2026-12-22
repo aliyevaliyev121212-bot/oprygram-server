@@ -29,6 +29,20 @@ def patch_file(path: Path, fn) -> bool:
     return False
 
 
+def make_round_icon(img):
+    from PIL import Image, ImageDraw
+    sq = img.convert("RGBA")
+    scale = 4
+    big = (sq.size[0] * scale, sq.size[1] * scale)
+    mask_big = Image.new("L", big, 0)
+    draw = ImageDraw.Draw(mask_big)
+    draw.ellipse((0, 0, big[0] - 1, big[1] - 1), fill=255)
+    mask = mask_big.resize(sq.size, Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", sq.size, (0, 0, 0, 0))
+    out.paste(sq, (0, 0), mask)
+    return out
+
+
 def replace_web_icons(root: Path, icon_file: Path) -> None:
     from PIL import Image
 
@@ -41,67 +55,68 @@ def replace_web_icons(root: Path, icon_file: Path) -> None:
     left = (w - side) // 2
     top = (h - side) // 2
     square = base.crop((left, top, left + side, top + side))
+    circle = make_round_icon(square)
 
     replaced = 0
 
-    def save_png(path: Path, size: int) -> None:
+    def save_png(path: Path, size: int, img=circle) -> None:
         nonlocal replaced
         if path.exists():
-            square.resize((size, size), Image.Resampling.LANCZOS).save(path, format="PNG")
+            img.resize((size, size), Image.Resampling.LANCZOS).save(path, format="PNG")
             replaced += 1
 
-    # Admin & public web logos embedded into Go binaries
+    # Admin & public web logos embedded into Go binaries (circular)
     for rel, sz in (
         ("cmd/telesrv-admin/web/dist/logo.png", 192),
         ("cmd/telesrv-admin/web/public/logo.png", 192),
         ("internal/web/assets/logo.png", 192),
     ):
-        save_png(root / rel, sz)
+        save_png(root / rel, sz, circle)
 
     # Web client (:2398) PNG icons & favicons
     img_dir = root / "internal" / "webclient" / "dist" / "assets" / "img"
     if img_dir.is_dir():
         png_sizes = {
-            "android-chrome-36x36.png": 36,
-            "android-chrome-48x48.png": 48,
-            "android-chrome-72x72.png": 72,
-            "android-chrome-96x96.png": 96,
-            "android-chrome-144x144.png": 144,
-            "android-chrome-192x192.png": 192,
-            "android-chrome-256x256.png": 256,
-            "android-chrome-384x384.png": 384,
-            "android-chrome-512x512.png": 512,
-            "apple-touch-icon.png": 180,
-            "apple-touch-icon-precomposed.png": 180,
-            "favicon-16x16.png": 16,
-            "favicon-32x32.png": 32,
-            "favicon-194x194.png": 194,
-            "icon_square_192.png": 192,
-            "icon_square_384.png": 384,
-            "icon_square_512.png": 512,
-            "logo_512.png": 512,
-            "logo_filled_rounded.png": 512,
-            "mstile-70x70.png": 70,
-            "mstile-144x144.png": 144,
-            "mstile-150x150.png": 150,
-            "mstile-310x310.png": 310,
+            "android-chrome-36x36.png": (36, circle),
+            "android-chrome-48x48.png": (48, circle),
+            "android-chrome-72x72.png": (72, circle),
+            "android-chrome-96x96.png": (96, circle),
+            "android-chrome-144x144.png": (144, circle),
+            "android-chrome-192x192.png": (192, circle),
+            "android-chrome-256x256.png": (256, circle),
+            "android-chrome-384x384.png": (384, circle),
+            "android-chrome-512x512.png": (512, circle),
+            "apple-touch-icon.png": (180, square),
+            "apple-touch-icon-precomposed.png": (180, square),
+            "favicon-16x16.png": (16, circle),
+            "favicon-32x32.png": (32, circle),
+            "favicon-194x194.png": (194, circle),
+            "icon_square_192.png": (192, circle),
+            "icon_square_384.png": (384, circle),
+            "icon_square_512.png": (512, circle),
+            "logo_512.png": (512, circle),
+            "logo_filled_rounded.png": (512, circle),
+            "mstile-70x70.png": (70, square),
+            "mstile-144x144.png": (144, square),
+            "mstile-150x150.png": (150, square),
+            "mstile-310x310.png": (310, square),
         }
-        for fname, sz in png_sizes.items():
-            save_png(img_dir / fname, sz)
+        for fname, (sz, img_src) in png_sizes.items():
+            save_png(img_dir / fname, sz, img_src)
 
         wide = img_dir / "mstile-310x150.png"
         if wide.exists():
             from PIL import Image as PILImage
             bg = PILImage.new("RGBA", (310, 150), (6, 14, 27, 255))
-            fg = square.resize((140, 140), Image.Resampling.LANCZOS)
-            bg.paste(fg, ((310 - 140) // 2, 5), fg)
+            fg = circle.resize((132, 132), Image.Resampling.LANCZOS)
+            bg.paste(fg, ((310 - 132) // 2, 9), fg)
             bg.save(wide, format="PNG")
             replaced += 1
 
         for ico_name in ("favicon.ico", "favicon_unread.ico"):
             ico_path = img_dir / ico_name
             if ico_path.exists():
-                square.resize((64, 64), Image.Resampling.LANCZOS).save(
+                circle.resize((64, 64), Image.Resampling.LANCZOS).save(
                     ico_path, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)]
                 )
                 replaced += 1
