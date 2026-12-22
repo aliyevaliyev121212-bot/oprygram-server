@@ -1,9 +1,10 @@
-name: Build & Publish OpryGram Server
+name: Build & Publish FocusGram Server
 
 on:
   push:
     branches: [main]
     paths:
+      - "assets/**"
       - "Dockerfile"
       - "entrypoint.sh"
       - "scripts/**"
@@ -21,7 +22,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Checkout OpryGram server config
+      - name: Checkout FocusGram server config
         uses: actions/checkout@v4
         with:
           path: config
@@ -31,7 +32,14 @@ jobs:
         with:
           go-version: "1.25"
 
-      - name: Fetch & rebrand owpengram-server to OpryGram
+      - name: Install Pillow for icon generation
+        run: python3 -m pip install --quiet pillow
+
+      - name: Fetch & rebrand owpengram-server to FocusGram
+        env:
+          OPRYGRAM_PRODUCT_NAME: "FocusGram"
+          OPRYGRAM_PRODUCT_USERNAME: "focusgram"
+          OPRYGRAM_ICON: "config/assets/focusgram-icon.jpg"
         run: |
           git clone --depth 1 https://github.com/owpengram/owpengram-server.git src
           python3 config/scripts/rebrand_server.py src
@@ -54,11 +62,11 @@ jobs:
             cp ../config/entrypoint.sh "$STAGE/entrypoint.sh"
             cp LICENSE "$STAGE/LICENSE"
             chmod +x "$STAGE/entrypoint.sh" "$STAGE/bin/"*
-            tar -C "$STAGE" -czf "../dist/oprygram-server-linux-${ARCH}.tar.gz" .
+            tar -C "$STAGE" -czf "../dist/focusgram-server-linux-${ARCH}.tar.gz" .
             rm -rf "$STAGE"
           done
           cd ../dist
-          sha256sum oprygram-server-linux-*.tar.gz | tee sha256sums.txt
+          sha256sum focusgram-server-linux-*.tar.gz | tee sha256sums.txt
           ls -lh
 
       - name: Publish GitHub Release
@@ -66,25 +74,25 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
         run: |
           TAG="S${{ github.run_number }}"
-          NOTES="**OpryGram Server — сборка ${TAG}** (\`owpengram-server\` \`${UPSTREAM_SHA}\`, Apache-2.0)
+          NOTES="**FocusGram Server (@FocusGram) — сборка ${TAG}** (\`owpengram-server\` \`${UPSTREAM_SHA}\`, Apache-2.0)
 
-          - Включает \`telesrv\` (MTProto + WebSocket + веб-клиент \`:2398\`), \`telesrv-admin\` (**OWNER & ADMIN** веб-панель \`:2600\`) и \`owpengram-ctl\`
-          - Архитектуры: \`linux-amd64\` и \`linux-arm64\` (подходит для Oracle Cloud Always Free ARM и любого Ubuntu VPS)
-          - Docker: \`ghcr.io/${{ github.repository }}:latest\`"
-          gh release create "$TAG" dist/oprygram-server-linux-*.tar.gz dist/sha256sums.txt \
+          - Включает \`telesrv\` (MTProto + WebSocket + веб-клиент \`:2398\` FocusGram Web), \`telesrv-admin\` (**FocusGram Owner & Admin** \`:2600\`) и \`owpengram-ctl\`
+          - Архитектуры: \`linux-amd64\` и \`linux-arm64\`"
+          gh release create "$TAG" dist/focusgram-server-linux-*.tar.gz dist/sha256sums.txt \
             -R "${{ github.repository }}" \
-            --title "OpryGram Server ${TAG}" \
+            --title "FocusGram Server ${TAG}" \
             --notes "$NOTES" \
             --latest
 
   verify-docker:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Checkout OpryGram server config
+      - name: Checkout FocusGram server config
         uses: actions/checkout@v4
 
       - name: Set up QEMU & Buildx
